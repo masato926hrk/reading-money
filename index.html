@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>読書貯金 Pro</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <!-- Google Icons -->
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  
+  <style>
+    /* --- テーマ変数 --- */
+    :root {
+      --primary: #6366f1; /* モダンなインディゴ */
+      --primary-light: #e0e7ff;
+      --accent: #10b981;
+      --bg: #f3f4f6;
+      --surface: #ffffff;
+      --text-main: #1f2937;
+      --text-sub: #6b7280;
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --radius: 16px;
+    }
+
+    body.dark-mode {
+      --primary: #818cf8;
+      --primary-light: #312e81;
+      --accent: #34d399;
+      --bg: #111827;
+      --surface: #1f2937;
+      --text-main: #f9fafb;
+      --text-sub: #9ca3af;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text-main);
+      margin: 0;
+      padding: 0;
+      padding-bottom: 100px; /* フッター用 */
+      transition: background-color 0.3s, color 0.3s;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* --- ヘッダー --- */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    .app-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .icon-btn {
+      background: none;
+      border: none;
+      color: var(--text-sub);
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 50%;
+      transition: background 0.2s;
+    }
+    .icon-btn:hover { background-color: var(--primary-light); color: var(--primary); }
+
+    /* --- フリップカード (Status Card) 修正版 --- */
+    .status-card-container {
+      perspective: 1000px;
+      margin-bottom: 24px;
+      cursor: pointer;
+      /* 高さを十分に確保 (200px -> 280px) */
+      height: 280px; 
+      width: 100%;
+    }
+
+    .status-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      text-align: center;
+      transition: transform 0.6s;
+      transform-style: preserve-3d;
+    }
+
+    .status-card-container.is-flipped .status-card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: var(--radius);
+      padding: 20px;
+      box-sizing: border-box;
+      background: linear-gradient(135deg, var(--primary), #4f46e5);
+      color: white;
+      box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.3);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+      background: linear-gradient(135deg, #10b981, #059669); /* 緑系グラデーション */
+    }
+
+    .rank-badge {
+      background: rgba(255,255,255,0.2);
+      padding: 5px 15px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: bold;
+      display: inline-block;
+      margin-bottom: 10px;
+      backdrop-filter: blur(5px);
+    }
+    
+    .total-amount {
+      /* フォントサイズを画面幅に合わせて自動調整 (最小2.5rem, 最大4rem) */
+      font-size: clamp(2.5rem, 10vw, 4rem);
+      font-weight: 800;
+      line-height: 1;
+      margin: 10px 0;
+      letter-spacing: -1px;
+      white-space: nowrap; /* 折り返し禁止 */
+    }
+    
+    .total-unit { font-size: 1.1rem; font-weight: normal; opacity: 0.9; }
+    
+    .progress-bar-container {
+      width: 100%;
+      background: rgba(0,0,0,0.2);
+      height: 6px;
+      border-radius: 3px;
+      margin-top: 20px;
+      position: relative;
+    }
+    .progress-bar {
+      background: var(--accent);
+      height: 100%;
+      border-radius: 3px;
+      width: 0%;
+      transition: width 1s ease-out;
+    }
+    .card-back .progress-bar { background: #fff; }
+
+    .next-rank-text {
+      font-size: 0.8rem;
+      opacity: 0.9;
+      margin-top: 8px;
+      width: 100%;
+      text-align: right;
+    }
+    
+    .flip-icon {
+      position: absolute;
+      bottom: 15px;
+      right: 15px;
+      font-size: 24px;
+      opacity: 0.6;
+    }
+
+    /* --- アクションボタン --- */
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .btn-action {
+      border: none;
+      padding: 16px;
+      border-radius: var(--radius);
+      font-weight: bold;
+      font-size: 0.95rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.1s;
+      box-shadow: var(--shadow);
+    }
+    .btn-action:active { transform: scale(0.97); }
+    .btn-scan { background-color: var(--surface); color: var(--primary); border: 2px solid var(--primary); }
+    .btn-scan .material-icons-round { font-size: 28px; }
+    .btn-input { background-color: var(--surface); color: var(--text-main); }
+
+    /* --- 検索・フィルターバー --- */
+    .filter-bar { display: flex; gap: 10px; margin-bottom: 15px; }
+    .search-input-wrapper { position: relative; flex: 1; }
+    .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-sub); font-size: 20px; }
+    .search-input {
+      width: 100%; padding: 10px 10px 10px 36px; border-radius: 12px; border: 1px solid transparent;
+      background: var(--surface); color: var(--text-main); font-size: 0.95rem;
+      box-sizing: border-box; box-shadow: var(--shadow); outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); }
+    .sort-select {
+      padding: 0 15px; border-radius: 12px; border: 1px solid transparent;
+      background: var(--surface); color: var(--text-main); font-size: 0.9rem;
+      box-shadow: var(--shadow); outline: none; cursor: pointer; font-weight: bold;
+    }
+
+    /* --- リストエリア --- */
+    .list-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding: 0 5px; }
+    .list-title { font-weight: bold; font-size: 1.1rem; }
+    .book-list { list-style: none; padding: 0; display: grid; gap: 16px; }
+    .book-card {
+      background-color: var(--surface); border-radius: var(--radius); padding: 16px;
+      display: flex; gap: 16px; box-shadow: var(--shadow); position: relative; overflow: hidden;
+      animation: fadeIn 0.4s ease; cursor: pointer; transition: transform 0.1s;
+    }
+    .book-card:active { transform: scale(0.98); }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .book-cover {
+      width: 70px; height: 100px; border-radius: 8px; object-fit: cover;
+      background-color: var(--bg); flex-shrink: 0; box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .book-info { flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .book-title {
+      font-weight: bold; font-size: 1rem; line-height: 1.4; margin-bottom: 4px;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .book-author { font-size: 0.85rem; color: var(--text-sub); }
+    .book-meta-row {
+      font-size: 0.75rem; color: var(--text-sub); margin-top: 4px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .meta-item { display: flex; align-items: center; gap: 3px; }
+    .book-price-tag {
+      align-self: flex-start; background-color: var(--primary-light); color: var(--primary);
+      padding: 4px 10px; border-radius: 6px; font-size: 0.9rem; font-weight: bold; margin-top: 8px;
+    }
+    .memo-badge { font-size: 0.9rem; color: var(--accent); }
+    .btn-delete-mini {
+      position: absolute; top: 10px; right: 10px; background: none; border: none;
+      color: var(--text-sub); cursor: pointer; opacity: 0.5; padding: 5px;
+    }
+    .btn-delete-mini:hover { color: #ef4444; opacity: 1; }
+
+    .load-more-container { text-align: center; margin-top: 20px; }
+    .btn-load-more {
+      background: var(--surface); color: var(--primary); border: 1px solid var(--primary);
+      padding: 10px 30px; border-radius: 20px; font-weight: bold; cursor: pointer;
+    }
+    .btn-load-more:active { background: var(--primary-light); }
+
+    /* --- モーダル共通 --- */
+    .modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); z-index: 1000;
+      justify-content: center; align-items: center;
+    }
+    .modal-content {
+      background-color: var(--surface); padding: 24px; border-radius: 24px;
+      width: 90%; max-width: 400px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+      animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+      max-height: 90vh; overflow-y: auto;
+    }
+    @keyframes popIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+    #scanner-modal { background: #000; flex-direction: column; z-index: 1000; }
+    #dialog-overlay { z-index: 3000; }
+    #loading-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(255,255,255,0.8); z-index: 2000;
+      justify-content: center; align-items: center; flex-direction: column;
+    }
+    body.dark-mode #loading-overlay { background: rgba(0,0,0,0.8); }
+
+    /* 入力系 */
+    .input-group { margin-bottom: 15px; }
+    .input-label { display: block; margin-bottom: 5px; font-size: 0.9rem; font-weight: bold; color: var(--text-sub); }
+    .input-field, .input-textarea {
+      width: 100%; padding: 12px; border-radius: 10px; border: 2px solid var(--bg);
+      background: var(--bg); color: var(--text-main); font-size: 1rem; box-sizing: border-box; outline: none;
+    }
+    .input-field:focus, .input-textarea:focus { border-color: var(--primary); background: var(--surface); }
+    .input-textarea { min-height: 120px; resize: vertical; font-family: inherit; }
+    .btn-primary {
+      background-color: var(--primary); color: white; border: none; width: 100%;
+      padding: 14px; border-radius: 12px; font-weight: bold; font-size: 1rem; cursor: pointer;
+    }
+    .btn-secondary {
+      background-color: var(--bg); color: var(--text-main); border: none;
+      padding: 10px 20px; border-radius: 12px; font-weight: bold; cursor: pointer;
+    }
+    
+    #reader { width: 100%; flex: 1; }
+    .scanner-ui { position: absolute; bottom: 40px; width: 100%; text-align: center; pointer-events: none; }
+    .btn-close-scanner {
+      pointer-events: auto; background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.5); color: white;
+      padding: 10px 30px; border-radius: 30px; font-weight: bold; backdrop-filter: blur(10px);
+    }
+    .menu-list { list-style: none; padding: 0; margin: 0; }
+    .menu-item {
+      padding: 15px 0; border-bottom: 1px solid var(--bg);
+      cursor: pointer; display: flex; align-items: center; gap: 10px; color: var(--text-main);
+    }
+    .menu-item:last-child { border-bottom: none; }
+    .spinner {
+      width: 40px; height: 40px; border: 4px solid var(--bg);
+      border-top-color: var(--primary); border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <!-- ローディング -->
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <p style="margin-top:10px; font-weight:bold;">処理中...</p>
+  </div>
+
+  <!-- 汎用ダイアログ -->
+  <div id="dialog-overlay" class="modal-overlay">
+    <div class="modal-content" style="text-align: center;">
+      <h3 id="dialog-title" style="margin-top:0;">確認</h3>
+      <p id="dialog-message" style="margin-bottom:20px; color:var(--text-sub); text-align: left; white-space: pre-wrap;"></p>
+      <div id="dialog-input-container" style="display:none; margin-bottom:20px;">
+        <input type="text" id="dialog-input" class="input-field" placeholder="">
+      </div>
+      <div style="display:flex; gap:10px; justify-content:center;">
+        <button id="dialog-btn-cancel" class="btn-secondary" style="flex:1; display:none;">キャンセル</button>
+        <button id="dialog-btn-ok" class="btn-primary" style="flex:1;">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <header>
+      <div class="app-title">
+        <span class="material-icons-round">auto_stories</span>
+        読書貯金 Pro
+      </div>
+      <div style="display:flex; gap:5px;">
+        <button class="icon-btn" onclick="toggleDarkMode()">
+          <span class="material-icons-round" id="theme-icon">dark_mode</span>
+        </button>
+        <button class="icon-btn" onclick="openMenu()">
+          <span class="material-icons-round">settings</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- フリップ可能なステータスカード -->
+    <div class="status-card-container" onclick="toggleCardFlip()">
+      <div class="status-card-inner" id="status-card-inner">
+        
+        <!-- 表面：金額 -->
+        <div class="card-face card-front">
+          <div class="rank-badge" id="rank-badge">読書見習い</div>
+          <div class="total-amount">
+            <span style="font-size:0.5em; vertical-align:top;">¥</span><span id="display-price">0</span>
+          </div>
+          <div class="total-unit">知識の貯金</div>
+          <div class="progress-bar-container">
+            <div class="progress-bar" id="rank-progress"></div>
+          </div>
+          <div class="next-rank-text" id="next-rank-text">次のランクまであと ¥1,000</div>
+          <div class="flip-icon"><span class="material-icons-round">sync</span></div>
+        </div>
+
+        <!-- 裏面：ページ数 -->
+        <div class="card-face card-back">
+          <div class="rank-badge" id="page-rank-badge">読書の旅立ち</div>
+          <div class="total-amount">
+            <span id="display-pages">0</span><span style="font-size:0.5em; vertical-align:bottom; margin-left:4px;">p</span>
+          </div>
+          <div class="total-unit">総ページ数</div>
+          
+          <div class="progress-bar-container">
+            <div class="progress-bar" id="page-rank-progress"></div>
+          </div>
+          <div class="next-rank-text" id="next-page-rank-text">次の称号まであと 500p</div>
+          
+          <div class="flip-icon"><span class="material-icons-round">sync</span></div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="action-grid">
+      <button class="btn-action btn-scan" onclick="startScanner()">
+        <span class="material-icons-round">qr_code_scanner</span>
+        カメラで登録
+      </button>
+      <button class="btn-action btn-input" onclick="openManualInput()">
+        <span class="material-icons-round">keyboard</span>
+        手動で入力
+      </button>
+    </div>
+
+    <div class="list-header">
+      <div class="list-title">History</div>
+      <button class="icon-btn" onclick="shareStatus()" style="color:var(--primary); font-size:0.9rem; font-weight:bold; display:flex; align-items:center; gap:4px;">
+        <span class="material-icons-round" style="font-size:18px;">share</span> 自慢する
+      </button>
+    </div>
+
+    <!-- 検索・フィルターバー -->
+    <div class="filter-bar">
+      <div class="search-input-wrapper">
+        <span class="material-icons-round search-icon">search</span>
+        <input type="search" id="search-input" class="search-input" placeholder="タイトル・著者・メモ..." oninput="handleSearch()">
+      </div>
+      <select id="sort-select" class="sort-select" onchange="handleSort()">
+        <option value="newest">新しい順</option>
+        <option value="oldest">古い順</option>
+        <option value="price_desc">金額が高い順</option>
+        <option value="price_asc">金額が安い順</option>
+        <option value="pages_desc">ページ数が多い順</option>
+        <option value="pages_asc">ページ数が少ない順</option>
+        <option value="memo">メモあり優先</option>
+      </select>
+    </div>
+
+    <ul class="book-list" id="book-list">
+      <!-- リスト -->
+    </ul>
+    
+    <div class="load-more-container" id="load-more-container" style="display:none;">
+      <button class="btn-load-more" onclick="loadMore()">もっと見る</button>
+    </div>
+  </div>
+
+  <!-- スキャナーモーダル -->
+  <div id="scanner-modal" class="modal-overlay">
+    <div id="reader"></div>
+    <div class="scanner-ui">
+      <p style="color:white; text-shadow:0 1px 3px rgba(0,0,0,0.8); margin-bottom:20px;">バーコードを読み取ってください</p>
+      <button class="btn-close-scanner" onclick="stopScanner()">閉じる</button>
+    </div>
+  </div>
+
+  <!-- ISBN入力モーダル -->
+  <div id="input-modal" class="modal-overlay" onclick="if(event.target === this) closeManualInput()">
+    <div class="modal-content">
+      <h3 style="margin-top:0;">ISBN入力</h3>
+      <p style="font-size:0.85rem; color:var(--text-sub); margin-bottom:15px;">本の裏にある978から始まる数字を入力してください。</p>
+      <div class="input-group">
+        <input type="number" id="manual-isbn" class="input-field" placeholder="例: 9784..." inputmode="numeric">
+      </div>
+      <button class="btn-primary" onclick="registerManual()">検索して登録</button>
+      <div style="margin-top:20px; padding-top:15px; border-top:1px dashed #ddd; text-align:center;">
+        <p style="font-size:0.8rem; color:var(--text-sub); margin-bottom:10px;">検索で見つからない場合はこちら</p>
+        <button onclick="switchToDetailInput()" style="background:none; border:1px solid var(--primary); color:var(--primary); padding:8px 16px; border-radius:8px; font-weight:bold; cursor:pointer; width:100%;">
+          情報を手入力して登録
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 詳細情報手動入力モーダル -->
+  <div id="detail-modal" class="modal-overlay" onclick="if(event.target === this) closeDetailInput()">
+    <div class="modal-content">
+      <h3 style="margin-top:0;">本の情報を入力</h3>
+      <p style="font-size:0.85rem; color:var(--text-sub); margin-bottom:15px;">新刊や古い本などは検索に出ないことがあります。</p>
+      <div class="input-group">
+        <label class="input-label">タイトル <span style="color:red">*</span></label>
+        <input type="text" id="detail-title" class="input-field" placeholder="本のタイトル">
+      </div>
+      <div class="input-group">
+        <label class="input-label">著者名</label>
+        <input type="text" id="detail-author" class="input-field" placeholder="著者名">
+      </div>
+      <div style="display:flex; gap:10px;">
+        <div class="input-group" style="flex:1;">
+          <label class="input-label">金額 (円)</label>
+          <input type="number" id="detail-price" class="input-field" placeholder="1000" inputmode="numeric">
+        </div>
+        <div class="input-group" style="flex:1;">
+          <label class="input-label">ページ数</label>
+          <input type="number" id="detail-pages" class="input-field" placeholder="200" inputmode="numeric">
+        </div>
+      </div>
+      <button class="btn-primary" onclick="registerDetail()">この内容で登録</button>
+      <div style="margin-top:15px; text-align:center;">
+        <button onclick="closeDetailInput()" style="background:none; border:none; color:var(--text-sub); cursor:pointer;">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- メモ編集モーダル -->
+  <div id="memo-modal" class="modal-overlay" onclick="if(event.target === this) closeMemo()">
+    <div class="modal-content">
+      <h3 style="margin-top:0;">読書メモ</h3>
+      <p id="memo-book-title" style="font-weight:bold; color:var(--primary); margin-bottom:5px;"></p>
+      <p id="memo-book-meta" style="font-size:0.85rem; color:var(--text-sub); margin-bottom:15px;"></p>
+      
+      <div class="input-group">
+        <label class="input-label">感想・メモ</label>
+        <textarea id="memo-text" class="input-textarea" placeholder="読んだ感想や、心に残った言葉などを自由に書き留めましょう..."></textarea>
+      </div>
+      <button class="btn-primary" onclick="saveMemo()">保存する</button>
+      <div style="margin-top:15px; text-align:center;">
+        <button onclick="closeMemo()" style="background:none; border:none; color:var(--text-sub); cursor:pointer;">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 設定メニューモーダル -->
+  <div id="menu-modal" class="modal-overlay" onclick="if(event.target === this) closeMenu()">
+    <div class="modal-content">
+      <h3 style="margin-top:0;">設定・データ管理</h3>
+      <ul class="menu-list">
+        <li class="menu-item" onclick="exportData()">
+          <span class="material-icons-round">download</span> データを書き出し (バックアップ)
+        </li>
+        <li class="menu-item" onclick="importDataTrigger()">
+          <span class="material-icons-round">upload</span> データを読み込み (復元)
+        </li>
+        <li class="menu-item" onclick="resetData()" style="color:#ef4444;">
+          <span class="material-icons-round">delete_forever</span> データを全消去
+        </li>
+      </ul>
+      <input type="file" id="import-file" style="display:none;" onchange="importData(this)">
+      <div style="margin-top:20px; text-align:center;">
+        <button onclick="closeMenu()" style="background:none; border:none; color:var(--text-sub); cursor:pointer;">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  /* --- 汎用ダイアログ制御クラス --- */
+  const AppDialog = {
+    overlay: document.getElementById('dialog-overlay'),
+    title: document.getElementById('dialog-title'),
+    message: document.getElementById('dialog-message'),
+    inputContainer: document.getElementById('dialog-input-container'),
+    input: document.getElementById('dialog-input'),
+    btnOk: document.getElementById('dialog-btn-ok'),
+    btnCancel: document.getElementById('dialog-btn-cancel'),
+    
+    show: (callback) => {
+      AppDialog.close();
+      setTimeout(() => {
+        AppDialog.reset();
+        callback();
+        AppDialog.overlay.style.display = 'flex';
+      }, 50);
+    },
+    alert: (msg, title = "お知らせ") => {
+      return new Promise(resolve => {
+        AppDialog.show(() => {
+          AppDialog.title.textContent = title;
+          AppDialog.message.textContent = msg;
+          AppDialog.btnOk.onclick = () => { AppDialog.close(); resolve(); };
+        });
+      });
+    },
+    confirm: (msg, title = "確認") => {
+      return new Promise(resolve => {
+        AppDialog.show(() => {
+          AppDialog.title.textContent = title;
+          AppDialog.message.textContent = msg;
+          AppDialog.btnCancel.style.display = 'inline-block';
+          AppDialog.btnOk.onclick = () => { AppDialog.close(); resolve(true); };
+          AppDialog.btnCancel.onclick = () => { AppDialog.close(); resolve(false); };
+        });
+      });
+    },
+    prompt: (msg, defaultValue = "", title = "入力") => {
+      return new Promise(resolve => {
+        AppDialog.show(() => {
+          AppDialog.title.textContent = title;
+          AppDialog.message.textContent = msg;
+          AppDialog.inputContainer.style.display = 'block';
+          AppDialog.input.value = defaultValue;
+          AppDialog.btnCancel.style.display = 'inline-block';
+          AppDialog.btnOk.onclick = () => { 
+            const val = AppDialog.input.value; AppDialog.close(); resolve(val); 
+          };
+          AppDialog.btnCancel.onclick = () => { AppDialog.close(); resolve(null); };
+          AppDialog.input.focus();
+        });
+      });
+    },
+    reset: () => {
+      AppDialog.btnCancel.style.display = 'none';
+      AppDialog.inputContainer.style.display = 'none';
+      AppDialog.input.value = '';
+      AppDialog.btnOk.onclick = null;
+      AppDialog.btnCancel.onclick = null;
+    },
+    close: () => { AppDialog.overlay.style.display = 'none'; }
+  };
+
+  /* --- アプリロジック --- */
+  const STORAGE_KEY = 'reading_bank_pro_v1';
+  let bookData = [];
+  let html5QrCode = null;
+  let editingBookIndex = null;
+  
+  let currentLimit = 10;
+  let currentSort = "newest";
+  let currentSearch = "";
+
+  const RANKS = [
+    { name: "読書見習い", threshold: 0 },
+    { name: "本好きの卵", threshold: 5000 },
+    { name: "本の虫", threshold: 10000 },
+    { name: "知識の探求者", threshold: 30000 },
+    { name: "読書マスター", threshold: 50000 },
+    { name: "知識の富豪", threshold: 100000 },
+    { name: "レジェンド", threshold: 300000 }
+  ];
+
+  // ページ数ランク定義
+  const PAGE_RANKS = [
+    { name: "読書の旅立ち", threshold: 0 },
+    { name: "ページめくり見習い", threshold: 500 },
+    { name: "物語の探検家", threshold: 1500 },
+    { name: "活字の旅人", threshold: 3000 },
+    { name: "知識の収集家", threshold: 5000 },
+    { name: "多読マスター", threshold: 10000 },
+    { name: "読書の賢者", threshold: 30000 }
+  ];
+
+  window.onload = () => {
+    loadData();
+    applyTheme();
+  };
+
+  function loadData() {
+    const json = localStorage.getItem(STORAGE_KEY);
+    bookData = json ? JSON.parse(json) : [];
+    renderUI();
+  }
+
+  function saveData() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(bookData));
+    renderUI();
+  }
+
+  function getFilteredBooks() {
+    let filtered = [...bookData];
+    if (currentSearch) {
+      const q = currentSearch.toLowerCase();
+      filtered = filtered.filter(book => 
+        book.title.toLowerCase().includes(q) ||
+        book.author.toLowerCase().includes(q) ||
+        (book.memo && book.memo.toLowerCase().includes(q))
+      );
+    }
+    filtered.sort((a, b) => {
+      const dateA = new Date(a.date).getTime();
+      const dateB = new Date(b.date).getTime();
+      const priceA = a.price || 0;
+      const priceB = b.price || 0;
+      switch (currentSort) {
+        case "newest": return dateB - dateA;
+        case "oldest": return dateA - dateB;
+        case "price_desc": return priceB - priceA;
+        case "price_asc": return priceA - priceB;
+        case "pages_desc": return (b.pages || 0) - (a.pages || 0); 
+        case "pages_asc": return (a.pages || 0) - (b.pages || 0);
+        case "memo": 
+          const hasMemoA = (a.memo && a.memo.trim() !== "") ? 1 : 0;
+          const hasMemoB = (b.memo && b.memo.trim() !== "") ? 1 : 0;
+          if(hasMemoA !== hasMemoB) return hasMemoB - hasMemoA;
+          return dateB - dateA;
+        default: return dateB - dateA;
+      }
+    });
+    return filtered;
+  }
+
+  function renderUI() {
+    const listEl = document.getElementById('book-list');
+    listEl.innerHTML = '';
+    
+    // 合計計算
+    const total = bookData.reduce((sum, book) => sum + (book.price || 0), 0);
+    const totalPages = bookData.reduce((sum, book) => sum + (book.pages || 0), 0);
+    
+    updateRank(total);
+    updatePageRank(totalPages); // ページランク更新
+    animateNum('display-price', total);
+    animateNum('display-pages', totalPages); 
+
+    const filteredBooks = getFilteredBooks();
+    
+    if (filteredBooks.length === 0) {
+      if (currentSearch) {
+        listEl.innerHTML = `<div style="text-align:center; padding:40px; color:var(--text-sub);">「${currentSearch}」に一致する本は見つかりませんでした</div>`;
+      } else {
+        listEl.innerHTML = `
+          <div style="text-align:center; padding:40px; color:var(--text-sub);">
+            <span class="material-icons-round" style="font-size:48px; opacity:0.3;">menu_book</span>
+            <p>まだ本がありません。<br>最初の1冊を登録して冒険を始めよう！</p>
+          </div>`;
+      }
+    } else {
+      const visibleBooks = filteredBooks.slice(0, currentLimit);
+      visibleBooks.forEach((book) => {
+        const realIdx = bookData.indexOf(book);
+        let coverSrc = book.cover;
+        if(coverSrc && coverSrc.startsWith('http://')) coverSrc = coverSrc.replace('http://', 'https://');
+        const dateStr = book.date ? new Date(book.date).toLocaleDateString('ja-JP') : '';
+        const memoBadge = (book.memo && book.memo.trim() !== "") 
+          ? `<span class="material-icons-round memo-badge">edit_note</span>` : "";
+        const pagesStr = book.pages ? `<span class="meta-item" style="margin-left:8px;"><span class="material-icons-round" style="font-size:12px;">auto_stories</span> ${book.pages}p</span>` : "";
+
+        const li = document.createElement('li');
+        li.className = 'book-card';
+        li.setAttribute('onclick', `openMemo(${realIdx})`);
+        li.innerHTML = `
+          <img src="${coverSrc || ''}" class="book-cover" onerror="this.src='data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2UzZTNlMyI+PHBhdGggZD0iTTEyIDJDNi40OCAyIDIgNi40OCAyIDEydjEwaDIwVjEyYzAtNS41Mi00LjQ4LTEwLTEwLTEwem0wIDE4SDR2LTZoMTZ2NmgtOHoiLz48L3N2Zz4='">
+          <div class="book-info">
+            <div>
+              <div class="book-title">${book.title}</div>
+              <div class="book-author">${book.author}</div>
+              <div class="book-meta-row">
+                <span class="meta-item"><span class="material-icons-round" style="font-size:12px;">calendar_today</span> ${dateStr}</span>
+                ${pagesStr}
+                ${memoBadge}
+              </div>
+            </div>
+            <div class="book-price-tag">¥${(book.price || 0).toLocaleString()}</div>
+          </div>
+          <button class="btn-delete-mini" onclick="event.stopPropagation(); deleteBook(${realIdx})">
+            <span class="material-icons-round">close</span>
+          </button>
+        `;
+        listEl.appendChild(li);
+      });
+    }
+
+    const loadMoreBtn = document.getElementById('load-more-container');
+    if (filteredBooks.length > currentLimit) {
+      loadMoreBtn.style.display = 'block';
+    } else {
+      loadMoreBtn.style.display = 'none';
+    }
+  }
+
+  function handleSearch() {
+    currentSearch = document.getElementById('search-input').value;
+    currentLimit = 10;
+    renderUI();
+  }
+
+  function handleSort() {
+    currentSort = document.getElementById('sort-select').value;
+    currentLimit = 10;
+    renderUI();
+  }
+
+  function loadMore() {
+    currentLimit += 10;
+    renderUI();
+  }
+
+  /* カードフリップ */
+  function toggleCardFlip() {
+    const card = document.querySelector('.status-card-container');
+    card.classList.toggle('is-flipped');
+  }
+
+  function updateRank(total) {
+    let currentRank = RANKS[0];
+    let nextRank = null;
+    for (let i = 0; i < RANKS.length; i++) {
+      if (total >= RANKS[i].threshold) {
+        currentRank = RANKS[i];
+        nextRank = RANKS[i+1] || null;
+      }
+    }
+    document.getElementById('rank-badge').textContent = currentRank.name;
+    const bar = document.getElementById('rank-progress');
+    const msg = document.getElementById('next-rank-text');
+    
+    if (nextRank) {
+      const range = nextRank.threshold - currentRank.threshold;
+      const progress = total - currentRank.threshold;
+      const percent = Math.min(100, Math.max(0, (progress / range) * 100));
+      bar.style.width = `${percent}%`;
+      msg.textContent = `次のランクまであと ¥${(nextRank.threshold - total).toLocaleString()}`;
+    } else {
+      bar.style.width = '100%';
+      msg.textContent = '最高ランク到達！おめでとうございます！';
+    }
+  }
+
+  // ページランク更新処理
+  function updatePageRank(total) {
+    let currentRank = PAGE_RANKS[0];
+    let nextRank = null;
+    for (let i = 0; i < PAGE_RANKS.length; i++) {
+      if (total >= PAGE_RANKS[i].threshold) {
+        currentRank = PAGE_RANKS[i];
+        nextRank = PAGE_RANKS[i+1] || null;
+      }
+    }
+    document.getElementById('page-rank-badge').textContent = currentRank.name;
+    const bar = document.getElementById('page-rank-progress');
+    const msg = document.getElementById('next-page-rank-text');
+    
+    if (nextRank) {
+      const range = nextRank.threshold - currentRank.threshold;
+      const progress = total - currentRank.threshold;
+      const percent = Math.min(100, Math.max(0, (progress / range) * 100));
+      bar.style.width = `${percent}%`;
+      msg.textContent = `次の称号まであと ${nextRank.threshold - total}p`;
+    } else {
+      bar.style.width = '100%';
+      msg.textContent = '最高称号到達！おめでとうございます！';
+    }
+  }
+
+  function animateNum(id, end) {
+    const el = document.getElementById(id);
+    const start = parseInt(el.textContent.replace(/,/g,'')) || 0;
+    if(start === end) return;
+    const duration = 1000;
+    const startTime = performance.now();
+    function update(t) {
+      const p = Math.min((t - startTime) / duration, 1);
+      const ease = p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
+      const val = Math.floor(start + (end - start) * ease);
+      el.textContent = val.toLocaleString();
+      if(p < 1) requestAnimationFrame(update);
+    }
+    requestAnimationFrame(update);
+  }
+
+  async function registerProcess(isbn) {
+    if(!isbn) return;
+    const cleanIsbn = isbn.replace(/[^0-9]/g, '');
+    if(cleanIsbn.length < 10) { AppDialog.alert("ISBNが正しくありません"); return; }
+
+    setLoading(true);
+    try {
+      const [openbd, google] = await Promise.all([fetchOpenBD(cleanIsbn), fetchGoogle(cleanIsbn)]);
+      let book = { isbn: cleanIsbn, title: '', author: '', price: 0, pages: 0, cover: '', memo: '' };
+      let found = false;
+
+      if(openbd) { book = {...book, ...openbd}; found = true; }
+      else if(google) { book = {...book, ...google}; found = true; }
+      
+      // ページ数がない、または本自体が見つからない場合、NDLも探す
+      if (!found || !book.pages) {
+         const ndl = await fetchNDL(cleanIsbn);
+         if(ndl) {
+            // 本がまだ見つかっていないならNDL情報を採用
+            if (!found) {
+                book = {...book, ...ndl};
+                found = true;
+            } else if (!book.pages && ndl.pages) {
+                // 本は見つかっているがページ数がない場合、NDLのページ数を補完
+                book.pages = ndl.pages;
+            }
+         }
+      }
+
+      if(!found) {
+        setLoading(false);
+        const isYes = await AppDialog.confirm(
+          `ISBN: ${cleanIsbn} の本が見つかりませんでした。\n(発売直後の本や古い本はデータベースにないことがあります)\n\n手動でタイトルと金額を入力して登録しますか？`,
+          "見つかりませんでした"
+        );
+        if(isYes) { closeManualInput(); openDetailInput(); }
+        return; 
+      }
+
+      if(!book.cover && google?.cover) book.cover = google.cover;
+      if(!book.cover) book.cover = `https://ndlsearch.ndl.go.jp/thumbnail/${cleanIsbn}.jpg`;
+      
+      if(!book.price) {
+        if(google?.price) book.price = google.price;
+        else if(openbd?.price) book.price = openbd.price;
+      }
+      
+      if(!book.pages) {
+        if(google?.pages) book.pages = google.pages;
+      }
+
+      if(!book.price) {
+        setLoading(false);
+        const input = await AppDialog.prompt(`「${book.title}」の価格情報がありませんでした。\n金額を入力してください:`, "1000");
+        if(input === null) return;
+        book.price = parseInt(input.replace(/[^0-9]/g,'')) || 0;
+      }
+
+      saveBook(book);
+    } catch(e) { AppDialog.alert(e.message); } 
+    finally { setLoading(false); closeManualInput(); }
+  }
+  
+  function saveBook(book) {
+    if(!book.memo) book.memo = "";
+    if(!book.pages) book.pages = 0;
+    book.date = new Date().toISOString();
+    bookData.push(book);
+    saveData();
+    currentSearch = ""; document.getElementById('search-input').value = "";
+    currentSort = "newest"; document.getElementById('sort-select').value = "newest";
+    renderUI();
+  }
+
+  async function fetchOpenBD(isbn) {
+    try {
+      const res = await fetch(`https://api.openbd.jp/v1/get?isbn=${isbn}`);
+      const json = await res.json();
+      if(!json[0]) return null;
+      const s = json[0].summary;
+      let price = parseInt(s.price) || 0;
+      if(!price) { try { price = parseInt(json[0].onix.ProductSupply.SupplyDetail.Price[0].PriceAmount); } catch(e){} }
+      
+      // ページ数取得 (ONIX)
+      let pages = 0;
+      try {
+          const extent = json[0].onix.DescriptiveDetail.Extent[0];
+          if(extent && extent.ExtentTypeCode === "11") { // 11=ページ数
+               pages = parseInt(extent.ExtentValue);
+          }
+      } catch(e) {}
+
+      return { title: s.title, author: s.author, publisher: s.publisher, cover: s.cover, price, pages: pages };
+    } catch { return null; }
+  }
+  async function fetchGoogle(isbn) {
+    try {
+      const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${isbn}`);
+      const json = await res.json();
+      if(!json.items?.length) return null;
+      const v = json.items[0].volumeInfo;
+      const s = json.items[0].saleInfo;
+      let cover = v.imageLinks?.thumbnail || '';
+      return { 
+        title: v.title, 
+        author: v.authors?.join(', ') || '', 
+        price: s.listPrice?.amount || 0, 
+        cover: cover,
+        pages: v.pageCount || 0
+      };
+    } catch { return null; }
+  }
+  async function fetchNDL(isbn) {
+    try {
+      const res = await fetch(`https://ndlsearch.ndl.go.jp/api/opensearch?isbn=${isbn}`);
+      const txt = await res.text();
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(txt, "text/xml");
+      const item = doc.querySelector("item");
+      if(!item) return null;
+      let pages = 0;
+      // NDLは extent タグなどに "191p" のように入っていることが多い
+      // 名前空間を考慮して getElementsByTagName を使用
+      const extents = item.getElementsByTagName("extent");
+      if (extents.length > 0) {
+          const extentText = extents[0].textContent;
+          const match = extentText.match(/(\d+)p/);
+          if(match) pages = parseInt(match[1]);
+      }
+      
+      // dc:extent の場合も考慮
+      if (pages === 0) {
+          const dcExtents = item.getElementsByTagName("dc:extent");
+          if (dcExtents.length > 0) {
+              const extentText = dcExtents[0].textContent;
+              const match = extentText.match(/(\d+)p/);
+              if(match) pages = parseInt(match[1]);
+          }
+      }
+
+      return {
+        title: item.querySelector("title").textContent,
+        author: item.querySelector("creator")?.textContent || "",
+        cover: `https://ndlsearch.ndl.go.jp/thumbnail/${isbn}.jpg`, 
+        price: 0,
+        pages: pages
+      };
+    } catch { return null; }
+  }
+
+  async function deleteBook(idx) {
+    const isYes = await AppDialog.confirm("この本を削除しますか？\n（貯金も減ります）");
+    if(isYes) { bookData.splice(idx, 1); saveData(); }
+  }
+
+  function startScanner() {
+    const modal = document.getElementById('scanner-modal');
+    modal.style.display = 'flex';
+    if(!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+    html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: { width: 250, height: 150 } },
+      (decoded) => { if(decoded.startsWith('978')) stopScanner().then(() => registerProcess(decoded)); },
+      () => {}
+    ).catch(() => {
+      AppDialog.alert("カメラを起動できませんでした。\nブラウザの設定でカメラを許可してください。");
+      modal.style.display = 'none';
+    });
+  }
+
+  function stopScanner() {
+    document.getElementById('scanner-modal').style.display = 'none';
+    if(html5QrCode) return html5QrCode.stop().then(() => html5QrCode.clear());
+    return Promise.resolve();
+  }
+
+  function openManualInput() { document.getElementById('input-modal').style.display = 'flex'; document.getElementById('manual-isbn').focus(); }
+  function closeManualInput() { document.getElementById('input-modal').style.display = 'none'; }
+  function registerManual() { const val = document.getElementById('manual-isbn').value; registerProcess(val); }
+  
+  function switchToDetailInput() { closeManualInput(); openDetailInput(); }
+  function openDetailInput() { document.getElementById('detail-modal').style.display = 'flex'; document.getElementById('detail-title').focus(); }
+  function closeDetailInput() {
+    document.getElementById('detail-modal').style.display = 'none';
+    document.getElementById('detail-title').value = '';
+    document.getElementById('detail-author').value = '';
+    document.getElementById('detail-price').value = '';
+    document.getElementById('detail-pages').value = '';
+  }
+  function registerDetail() {
+    const title = document.getElementById('detail-title').value;
+    const author = document.getElementById('detail-author').value;
+    const priceStr = document.getElementById('detail-price').value;
+    const pagesStr = document.getElementById('detail-pages').value;
+    if(!title) { AppDialog.alert("タイトルを入力してください"); return; }
+    const book = { 
+      title: title, 
+      author: author || "不明", 
+      price: parseInt(priceStr) || 0, 
+      pages: parseInt(pagesStr) || 0,
+      cover: "", 
+      isbn: "MANUAL-" + Date.now(), 
+      memo: "" 
+    };
+    saveBook(book);
+    closeDetailInput();
+  }
+
+  function openMemo(idx) {
+    editingBookIndex = idx;
+    const book = bookData[idx];
+    document.getElementById('memo-book-title').textContent = book.title;
+    document.getElementById('memo-book-meta').textContent = `${book.author} / ¥${(book.price||0).toLocaleString()}`;
+    document.getElementById('memo-text').value = book.memo || "";
+    document.getElementById('memo-modal').style.display = 'flex';
+  }
+  function saveMemo() {
+    if (editingBookIndex === null) return;
+    const text = document.getElementById('memo-text').value;
+    bookData[editingBookIndex].memo = text;
+    saveData();
+    closeMemo();
+  }
+  function closeMemo() {
+    document.getElementById('memo-modal').style.display = 'none';
+    editingBookIndex = null;
+  }
+
+  function toggleDarkMode() {
+    document.body.classList.toggle('dark-mode');
+    const isDark = document.body.classList.contains('dark-mode');
+    document.getElementById('theme-icon').textContent = isDark ? 'light_mode' : 'dark_mode';
+    localStorage.setItem('reading_bank_theme', isDark ? 'dark' : 'light');
+  }
+  function applyTheme() {
+    const theme = localStorage.getItem('reading_bank_theme');
+    if(theme === 'dark') {
+      document.body.classList.add('dark-mode');
+      document.getElementById('theme-icon').textContent = 'light_mode';
+    }
+  }
+
+  async function shareStatus() {
+    const total = bookData.reduce((sum, b) => sum + (b.price||0), 0);
+    const totalPages = bookData.reduce((sum, b) => sum + (b.pages||0), 0);
+    const count = bookData.length;
+    const rank = document.getElementById('rank-badge').textContent;
+    const pageRank = document.getElementById('page-rank-badge').textContent; 
+
+    const text = `【読書貯金】現在 ${count}冊読破！\n💰 知識の貯金: ¥${total.toLocaleString()}\n🏆 ランク: ${rank}\n📖 総ページ数: ${totalPages.toLocaleString()}p\n🏅 称号: ${pageRank}\n#読書貯金`;
+    
+    if (navigator.share) {
+      try { await navigator.share({ title: '読書貯金', text: text }); } catch(e) { }
+    } else {
+      try {
+        await navigator.clipboard.writeText(text);
+        AppDialog.alert("共有用テキストをコピーしました！");
+      } catch(e) { AppDialog.prompt("以下のテキストをコピーして使ってください:", text); }
+    }
+  }
+
+  function openMenu() { document.getElementById('menu-modal').style.display = 'flex'; }
+  function closeMenu() { document.getElementById('menu-modal').style.display = 'none'; }
+  
+  async function resetData() {
+    const isYes = await AppDialog.confirm("本当に全てのデータを消去しますか？\nこの操作は取り消せません。", "データ全消去");
+    if(isYes) {
+      localStorage.removeItem(STORAGE_KEY);
+      bookData = [];
+      renderUI();
+      closeMenu();
+      AppDialog.alert("データを消去しました。");
+    }
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(bookData)], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reading_bank_backup_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importDataTrigger() { document.getElementById('import-file').click(); }
+  function importData(input) {
+    const file = input.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      try {
+        const json = JSON.parse(e.target.result);
+        if(Array.isArray(json)) {
+          const isYes = await AppDialog.confirm(`現在のデータを上書きして、${json.length}冊のデータを読み込みますか？`);
+          if(isYes) {
+            bookData = json;
+            saveData();
+            closeMenu();
+            AppDialog.alert("復元しました！");
+          }
+        } else { AppDialog.alert("データ形式が正しくありません"); }
+      } catch { AppDialog.alert("ファイルの読み込みに失敗しました"); }
+    };
+    reader.readAsText(file);
+    input.value = '';
+  }
+
+  function setLoading(bool) {
+    document.getElementById('loading-overlay').style.display = bool ? 'flex' : 'none';
+  }
+</script>
+</body>
+</html>
